@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>I Ranked All 43,276 Near-Earth Asteroids for Mining | Shashank Patil</title>
-<meta name="description" content="Ranking every known near-Earth asteroid by reachability, size and likely composition, and what the data can't tell us yet.">
+<meta name="description" content="Ranking every known near-Earth asteroid by NASA round-trip delta-v, size and likely composition: water-rich targets are reachable today, metal ones are not, and almost nothing has been measured.">
 
 <style>
 
@@ -164,6 +164,10 @@ opacity:0.8;
 Shashank Patil &middot; December 2026 &middot; I ranked all 43,276 near-Earth asteroids for mining. The data ran out before the asteroids did.
 </p>
 
+<div class="note">
+<strong>Updated 5 Dec 2026.</strong> The first version of this post used my own simplified delta-v estimate. I checked it against NASA JPL's NHATS trajectory study, and it ranked asteroids poorly (rank agreement 0.29 across 7,250 asteroids, where 1.0 would be a perfect match). This version uses NASA's real round-trip trajectories instead. The rankings, the metal conclusion and the first chart changed. Details in <a href="#check">"$ i checked my model against nasa"</a>.
+</div>
+
 <p>
 Everyone who talks about asteroid mining eventually says some version of <em>"there's a quadrillion dollars of metal up there."</em> I wanted to ask a smaller, more useful question:
 </p>
@@ -176,18 +180,22 @@ If you had to pick a target today, using only public data, which asteroid would 
 So I built a small ranking engine and pointed it at every near-Earth asteroid NASA knows about. This post covers what it found, what I got wrong along the way, and the gap in the data that surprised me most.
 </p>
 
+<div class="note">
+Explore the full ranking yourself: <a href="../asteroids/index.html"><strong>Asteroid Target Explorer &rarr;</strong></a> Search any near-Earth asteroid, filter by likely composition, and see why each one scored the way it did.
+</div>
+
 <h2>$ the setup</h2>
 
 <p>
-The input is NASA JPL's Small-Body Database: orbits, sizes, brightness and, for a small fraction of objects, spectral class and albedo (how much light the surface reflects). That came to <strong>43,276 near-Earth asteroids</strong>.
+The inputs are NASA JPL's Small-Body Database (orbits, sizes, brightness and, for a small fraction of objects, spectral class and albedo, which is how much light the surface reflects) and NASA's NEOWISE infrared survey. That came to <strong>43,276 near-Earth asteroids</strong>.
 </p>
 
 <p>
-For each one, the engine estimates three things:
+For each one, the engine looks at three things:
 </p>
 
 <ul>
-<li><strong>How hard it is to reach.</strong> An approximate delta-v (the total change in speed a spacecraft needs) from low Earth orbit to matching the asteroid's orbit. It's a simplified two-burn estimate that ignores launch windows and phasing, so it's a screening number, not a mission design.</li>
+<li><strong>How hard it is to reach.</strong> NASA JPL's <strong>NHATS</strong> study computes real round-trip trajectories (launch, arrival, departure and return to Earth) for launches between 2020 and 2045, and reports the cheapest delta-v (total change in speed) for each asteroid. NHATS lists 7,256 near-Earth asteroids with a round trip under 12 km/s and 450 days. Asteroids it doesn't list rank lower, because no short trip to them exists today. A slower mission might still reach some of them.</li>
 <li><strong>What it's likely made of.</strong> Spectral class sorts asteroids into broad groups: carbon-rich and water-bearing (useful for rocket propellant), metal-rich, or stony. Where there's no spectrum, the engine makes a much weaker guess from albedo alone.</li>
 <li><strong>How big it is.</strong> The measured diameter where one exists, estimated from brightness otherwise.</li>
 </ul>
@@ -197,35 +205,53 @@ Those go into a 0&ndash;100 score, discounted when the composition guess or the 
 </p>
 
 <figure>
-<img src="../images/asteroid-targets-scatter.png" alt="Scatter plot of 324 near-Earth asteroids with a known spectral class: diameter on a log axis against estimated delta-v. Ryugu, Bennu, Itokawa, Didymos, Apophis and 1996 FG3 sit in the low delta-v region. Five metal-like asteroids are highlighted, with 1995 BC2 labelled as the top metal pick.">
-<figcaption>Every near-Earth asteroid with a known spectral class. Lower is easier to reach. Filled orange = metal-like, hollow orange = might be metal but never measured.</figcaption>
+<img src="../images/asteroid-targets-scatter.png" alt="Scatter plot of near-Earth asteroids that NASA's NHATS can reach on a round trip under 12 km/s: diameter on a log axis against NHATS round-trip delta-v. Thousands of gray points have no spectral class. Only 23 are coloured by composition. Bennu and Ryugu are labelled #1 and #2; Apophis and 1996 FG3 are labelled; the two reachable metal-like asteroids, 2000 CO101 and 1992 BF, sit near 11 km/s; 1989 ML, a possible metal asteroid, sits near 9.6 km/s.">
+<figcaption>Every near-Earth asteroid NASA can plan a round trip to (under 12 km/s, 450 days). Lower is easier to reach. Gray means nobody has measured its spectrum.</figcaption>
 </figure>
 
 <h2>$ sanity check: did it find what real missions picked?</h2>
 
 <p>
-Before trusting any ranking, I wanted to see whether it agreed with people who have actually flown spacecraft to asteroids. It did, with no tuning toward them:
+Before trusting any ranking, I wanted to see whether it agreed with people who have actually flown spacecraft to asteroids. It does, with no tuning toward them:
 </p>
 
 <ul>
-<li><strong>Ryugu</strong>, which JAXA's Hayabusa2 visited and brought samples back from, landed in the <strong>top 10</strong> of the balanced ranking.</li>
-<li><strong>Bennu</strong>, the OSIRIS-REx sample-return target, landed in the <strong>top 15</strong>.</li>
-<li><strong>1996 FG3</strong>, a proposed sample-return target, landed in the <strong>top 15</strong>.</li>
-<li><strong>Itokawa</strong> (the first Hayabusa mission) came out with one of the lowest delta-v estimates of any asteroid with a known spectral class, and <strong>Didymos</strong> (NASA's DART impact test) and <strong>Apophis</strong> (OSIRIS-APEX's next target) also scored well.</li>
+<li><strong>Bennu</strong>, the OSIRIS-REx sample-return target, ranks <strong>#1</strong>.</li>
+<li><strong>Ryugu</strong>, which JAXA's Hayabusa2 visited and brought samples back from, ranks <strong>#2</strong>.</li>
+<li><strong>Apophis</strong> (OSIRIS-APEX's next target) ranks <strong>#6</strong>, <strong>1996 FG3</strong> (a proposed sample-return target) <strong>#10</strong>, and <strong>2008 EV5</strong> (once a candidate for a sample-return mission) <strong>#15</strong>.</li>
 </ul>
 
 <p>
-Out of 43,276 objects, a ranking built from public data alone landed on the same handful that space agencies chose with full mission teams. That doesn't prove it's right, but it's a good sign it isn't wrong.
+Out of 43,276 objects, a ranking built from public data puts two of the three asteroids humanity has returned samples from at the very top. (The third, Itokawa, is harder to reach than my first model thought; more on that below.) That doesn't prove it's right, but it's a good sign it isn't wrong.
 </p>
 
-<h2>$ the mistake i made first</h2>
+<h2 id="check">$ i checked my model against nasa</h2>
 
 <p>
-My first metal ranking had <strong>4660 Nereus</strong> at #1: easy to reach, about 330 m across, and spectral class "Xe". I had mapped Xe straight to "metal."
+The first version of this ranking used my own delta-v estimate: a simple two-burn transfer from low Earth orbit that ignored timing, meaning where Earth and the asteroid actually are on their orbits, and ignored the trip home. To test it, I compared it against NHATS for the 7,250 asteroids both covered.
+</p>
+
+<ul>
+<li>Rank agreement (Spearman): <strong>0.29</strong>. Barely related.</li>
+<li>Top-50 easiest targets in common: <strong>10 of 50</strong>.</li>
+</ul>
+
+<p>
+The worst misses were small asteroids on orbits very like Earth's. NASA finds very cheap trips to them by launching when they pass close by, something my model couldn't see. It also made <strong>Itokawa</strong> look like one of the easiest targets; NASA's cheapest round trip is 9.4 km/s.
 </p>
 
 <p>
-That was wrong. The X group of asteroid spectra is famously featureless, and it splits into three very different kinds of asteroid depending on albedo:
+So the ranking now uses NASA's trajectories directly. The original version of this post said Itokawa and Didymos were easy targets and named 1995 BC2 as the best metal pick. With real trajectories, none of those hold.
+</p>
+
+<h2>$ the mistake i made before that</h2>
+
+<p>
+My first metal ranking had <strong>4660 Nereus</strong> at #1, with spectral class "Xe". I had mapped Xe straight to "metal."
+</p>
+
+<p>
+That was wrong too. The X group of asteroid spectra is famously featureless, and it splits into three very different kinds of asteroid depending on albedo:
 </p>
 
 <ul>
@@ -239,53 +265,59 @@ Nereus is bright, so it's almost certainly enstatite, not metal. Once I added th
 </p>
 
 <blockquote>
-The spectral class alone isn't enough. You need a second measurement to know what an asteroid is made of.
+Two lessons, one per mistake: the spectral class alone doesn't tell you what an asteroid is made of, and a simplified orbit estimate doesn't tell you how hard it is to reach.
 </blockquote>
 
 <h2>$ the real finding: almost nothing has been measured</h2>
 
 <figure>
-<img src="../images/asteroid-data-funnel.png" alt="Funnel chart: 43,276 near-Earth asteroids known; 324 have a spectral class; 35 could be metal (X-type); 5 have a spectrum and albedo that say metal-like.">
-<figcaption>From 43,276 known near-Earth asteroids down to 5 that public data says look metallic.</figcaption>
+<img src="../images/asteroid-data-funnel.png" alt="Funnel chart: 43,276 near-Earth asteroids known; 327 have a spectral class; 35 could be metal (X-type); 5 have a spectrum and albedo that say metal-like; 2 of those have a NASA round trip under 12 km/s.">
+<figcaption>From 43,276 known near-Earth asteroids down to 2 that look metallic and that NASA can plan a round trip to.</figcaption>
 </figure>
 
 <p>
-Out of 43,276 near-Earth asteroids in JPL's database, only <strong>about 324</strong> have any spectral class at all (under 1%), and only <strong>5</strong> have both a spectrum and an albedo pointing to metal:
+Out of 43,276 near-Earth asteroids in JPL's database, only <strong>327</strong> have a spectral class (under 1%). Of the <strong>7,256</strong> that NASA can plan a round trip to, only <strong>23</strong> do.
+</p>
+
+<p>
+Only <strong>5</strong> asteroids have both a spectrum and an albedo pointing to metal, and they're all hard to reach:
 </p>
 
 <table>
-<tr><th>Asteroid</th><th>Delta-v</th><th>Size</th><th>Albedo</th></tr>
-<tr><td><strong>(48603) 1995 BC2</strong></td><td>~6.1 km/s</td><td>~844 m</td><td>0.23</td></tr>
-<tr><td>(152563) 1992 BF</td><td>~7.6 km/s</td><td>~272 m</td><td>0.29</td></tr>
-<tr><td>(363067) 2000 CO101</td><td>~10.3 km/s</td><td>~577 m</td><td>0.11</td></tr>
-<tr><td>2100 Ra-Shalom</td><td>~11.7 km/s</td><td>~2.3 km</td><td>0.13</td></tr>
-<tr><td>(153201) 2000 WO107</td><td>~13.3 km/s</td><td>~510 m</td><td>0.13</td></tr>
+<tr><th>Asteroid</th><th>NASA round-trip delta-v</th><th>Size</th><th>Albedo</th></tr>
+<tr><td>(363067) 2000 CO101</td><td>11.1 km/s (362 days)</td><td>~577 m</td><td>0.11</td></tr>
+<tr><td>(152563) 1992 BF</td><td>11.0 km/s (402 days)</td><td>~272 m</td><td>0.29</td></tr>
+<tr><td>(48603) 1995 BC2</td><td>none under 12 km/s</td><td>~844 m</td><td>0.23</td></tr>
+<tr><td>2100 Ra-Shalom</td><td>none under 12 km/s</td><td>~2.3 km</td><td>0.13</td></tr>
+<tr><td>(153201) 2000 WO107</td><td>none under 12 km/s</td><td>~510 m</td><td>0.13</td></tr>
 </table>
 
 <p>
-If you wanted a metal-rich target from public data today, <strong>1995 BC2</strong> is the name I'd put first.
+Behind those five sit <strong>30 more X-type asteroids</strong> that <em>might</em> be metal but have no albedo on record. The most reachable is <strong>1989 ML</strong>, at 9.6 km/s round trip. Nobody has measured its albedo, so nobody knows whether it's metal.
 </p>
 
 <p>
-Behind those five sit <strong>30 more X-type asteroids</strong> that <em>might</em> be metal but have no albedo in JPL's database. Some are quite reachable: 1989 ML is around 5.3 km/s, and 1977 VA and 2001 SG10 are under 6.
-</p>
-
-<p>
-So I tried to fill the gap. I merged in NASA's NEOWISE infrared survey, the largest public catalogue of asteroid albedos. It matched <strong>1,093 near-Earth asteroids</strong> to JPL's list and filled in exactly <strong>one</strong> missing albedo. JPL had already absorbed NEOWISE's data, and none of the 30 "maybe metal" asteroids had been measured by it.
+I tried to fill that gap by merging in NASA's NEOWISE infrared survey, the largest public catalogue of asteroid albedos. It matched <strong>1,093 near-Earth asteroids</strong> to JPL's list and filled in exactly <strong>one</strong> missing albedo: JPL had already absorbed NEOWISE's data, and none of the 30 "maybe metal" asteroids were in it.
 </p>
 
 <p>
 Even "M-type" isn't proof of metal. The strongest evidence comes from radar, because metal reflects radar much more strongly than rock. That's how <strong>1986 DA</strong> was shown to be metallic. And 1986 DA doesn't even have a spectral class in JPL's database, so a ranking built on that database can't see one of the best-known metal asteroids at all.
 </p>
 
-<blockquote>
-The bottleneck in asteroid mining isn't only rockets or refining. It's that we haven't measured most of the asteroids yet.
-</blockquote>
+<h2>$ water first, metal later</h2>
+
+<p>
+Put the two halves together and a clear picture appears. The top of the ranking is carbon-rich, water-bearing asteroids: Bennu, Ryugu, 1989 UQ, 2009 UY19. They're reachable today with round trips of 5&ndash;9 km/s. The metal-looking asteroids we actually know about all sit at 11 km/s or beyond.
+</p>
+
+<p>
+So on public data, the first business in asteroid mining is water and propellant, not metal. Metal targets may well exist among the thousands of reachable asteroids nobody has measured. Finding them is a measurement problem before it's a mining problem.
+</p>
 
 <h2>$ why this is about to change</h2>
 
 <p>
-NASA's <strong>NEO Surveyor</strong>, an infrared space telescope built for planetary defense, is scheduled to launch no earlier than September 2027. Its job is to find and characterize most of the potentially hazardous asteroids near Earth's orbit, and infrared measurements are exactly what's needed to pin down sizes and albedos.
+NASA's <strong>NEO Surveyor</strong>, an infrared space telescope built for planetary defense, is scheduled to launch no earlier than September 2027. Its job is to find and characterize most of the potentially hazardous asteroids near Earth's orbit, and infrared measurements are exactly what's needed to pin down sizes and albedos, including for asteroids that NHATS says are easy to reach.
 </p>
 
 <p>
@@ -295,10 +327,9 @@ Whoever is ready to turn that flood of measurements into "which asteroid, made o
 <h2>$ what's next</h2>
 
 <ul>
-<li>Check my delta-v estimates against JPL's NHATS mission-accessibility tool</li>
-<li>Pull in albedos from published Spitzer surveys of near-Earth asteroids and later NEOWISE seasons</li>
-<li>Find out what it would take to get telescope time on the most promising "maybe metal" targets</li>
-<li>Put the ranking on a public page so anyone can explore it</li>
+<li>Pull in albedos from published Spitzer surveys of near-Earth asteroids, starting with the reachable "maybe metal" ones like 1989 ML</li>
+<li>Find out what it would take to get telescope time on the most promising unmeasured targets</li>
+<li>Add mission timing: when each asteroid's cheapest launch window opens</li>
 </ul>
 
 <p>
@@ -306,7 +337,7 @@ If you work on asteroids, mission design, or telescope observations of small bod
 </p>
 
 <div class="note">
-Data: NASA/JPL Small-Body Database; NEOWISE Diameters and Albedos V2.0 (NASA Planetary Data System). Delta-v values are simplified screening estimates, not mission designs.
+Data: NASA/JPL Small-Body Database; NASA/JPL NHATS (minimum round-trip delta-v, launches 2020&ndash;2045, missions up to 450 days); NEOWISE Diameters and Albedos V2.0 (NASA Planetary Data System). Sizes marked "~" are estimated from brightness where not measured.
 </div>
 
 <footer>
