@@ -105,7 +105,7 @@ footer a{color:var(--dim);}
 <th data-k="rank" class="num">#</th>
 <th data-k="name">Asteroid</th>
 <th data-k="score" class="num">Score</th>
-<th data-k="delta_v_kms" class="num">Delta-v km/s</th>
+<th data-k="delta_v_kms" class="num" title="Round-trip delta-v from NASA NHATS where available">Delta-v km/s</th>
 <th data-k="composition">Likely composition</th>
 <th data-k="diameter_m" class="num">Size m</th>
 <th data-k="albedo" class="num hide-sm">Albedo</th>
@@ -117,7 +117,7 @@ footer a{color:var(--dim);}
 <div class="more"><button id="moreBtn" hidden>Show 100 more</button></div>
 
 <p class="note">
-Delta-v is a simplified one-way screening estimate from low Earth orbit (no launch windows or phasing), not a mission design. Composition comes from the spectral class where one exists, split by albedo for X-type asteroids; without a spectrum it's a weak guess from albedo, or unknown. Most near-Earth asteroids have never been measured, so treat low-confidence rows accordingly. Data: NASA/JPL Small-Body Database, NEOWISE (NASA PDS). <span id="gen"></span>
+Delta-v is NASA JPL's NHATS minimum round-trip value (real trajectories, launches 2020&ndash;2045, up to 450 days) where NHATS has one; asteroids without an NHATS trajectory are scored as at least 12 km/s. That favours short missions: a slower mission could still reach some of them. Composition comes from the spectral class where one exists, split by albedo for X-type asteroids; without a spectrum it's a weak guess from albedo, or unknown. Most near-Earth asteroids have never been measured, so treat low-confidence rows accordingly. Data: NASA/JPL Small-Body Database, NEOWISE (NASA PDS). <span id="gen"></span>
 </p>
 </main>
 
@@ -167,6 +167,7 @@ function render(){
       <td class="num hide-sm">${fmt(a.albedo,2)}</td>
       <td class="num hide-sm">${fmt(a.confidence,1)}</td></tr>`;
     const det=open.has(a.designation)?`<tr class="detail"><td></td><td colspan="7">${esc(a.why)}
+      &middot; delta-v source: ${a.dv_source==="NHATS"?"NASA NHATS round trip"+(a.mission_days?` (${a.mission_days} days)`:""):a.dv_source==="beyond NHATS limits"?"no NHATS round trip under 12 km/s / 450 days":"rough estimate"}
       &middot; orbit a=${fmt(a.a_au,3)} AU, e=${fmt(a.e,3)}, i=${fmt(a.i_deg,1)}&deg;${a.albedo_src?` &middot; albedo source: ${esc(a.albedo_src)}`:""}
       &middot; <a style="color:var(--accent)" target="_blank" rel="noopener" href="https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=${encodeURIComponent(a.designation)}">JPL record &#8599;</a></td></tr>`:"";
     return main+det;}).join("");
