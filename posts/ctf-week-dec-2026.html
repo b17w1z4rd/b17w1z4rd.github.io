@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>This Week: PNG CRCs, a 3D Printer, and a Dyno | Shashank Patil</title>
+<meta name="description" content="Three CTF solves from one week — a PNG stego trick hidden in chunk CRCs on x3c CTF, and two cyber-physical challenges on TUCTF: a fake 3D-printer console and a CAN-bus dyno.">
+
+<style>
+
+body{
+background:black;
+color:#00ff9c;
+font-family:monospace;
+margin:0;
+padding:0;
+}
+
+nav{
+padding:15px;
+border-bottom:1px solid #00ff9c;
+}
+
+nav a{
+color:#00ff9c;
+margin-right:20px;
+text-decoration:none;
+}
+
+nav a:hover{
+text-decoration:underline;
+}
+
+main{
+max-width:800px;
+margin:0 auto;
+padding:40px 20px 80px 20px;
+line-height:1.75;
+font-size:15px;
+}
+
+h1{
+line-height:1.3;
+}
+
+h2{
+margin-top:55px;
+border-bottom:1px solid #00ff9c;
+padding-bottom:8px;
+}
+
+h3{
+margin-top:35px;
+}
+
+a{
+color:#00ff9c;
+}
+
+.meta{
+opacity:0.65;
+font-size:13px;
+margin-bottom:40px;
+}
+
+code{
+background:#062;
+color:#c9ffe8;
+padding:1px 5px;
+}
+
+pre{
+border:1px solid #00ff9c;
+padding:15px;
+overflow-x:auto;
+font-size:13px;
+line-height:1.5;
+}
+
+pre code{
+background:none;
+color:#00ff9c;
+padding:0;
+}
+
+blockquote{
+border-left:3px solid #00ff9c;
+margin:30px 0;
+padding:5px 0 5px 20px;
+opacity:0.9;
+}
+
+ul{
+padding-left:20px;
+}
+
+li{
+margin-bottom:8px;
+}
+
+footer{
+border-top:1px solid #00ff9c;
+margin-top:60px;
+padding-top:20px;
+font-size:13px;
+opacity:0.8;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<nav>
+<a href="../index.html">Home</a>
+<a href="../blog.html">Blog</a>
+<a href="https://github.com/b17w1z4rd">GitHub</a>
+</nav>
+
+<main>
+
+<h1>$ cat this-week.md</h1>
+
+<p class="meta">
+x3c CTF &middot; TUCTF &middot; December 2026 &middot; 3 solved
+</p>
+
+<p>
+Three solves worth writing down this week, and they split cleanly into two moods. One is a pure file-format trick where the flag was never in the image at all. The other two are cyber-physical: a fake 3D-printer firmware and a simulated car, where the "flag" only exists once you drive the machine into a particular state. Different muscles, same underlying habit &mdash; stop trusting what the artifact says it is.
+</p>
+
+<h2>$ x3c CTF &mdash; funny png stego</h2>
+
+<p class="meta" style="margin-bottom:20px">
+misc &middot; easy &middot; 30 pts
+</p>
+
+<p>
+The handout was a single enormous PNG &mdash; 2170&times;32765 pixels &mdash; alongside a screenshot of the PNG specification itself. The screenshot is bait: it nudges you toward "the trick is in the file format" without telling you where.
+</p>
+
+<p>
+I burned the obvious budget first, and the wrong turns are the useful part here. None of the usual stego homes had anything:
+</p>
+
+<pre><code># everything I ruled out, in order
+- trailing bytes after IEND        -> clean
+- LSB extraction, every bit plane  -> clean
+- every channel order              -> clean
+- scanline filter-type bytes       -> all type 1, no signal
+- OCR of the entire 32k-tall page  -> nothing
+- isolated single-pixel anomalies  -> just dotted underlines</code></pre>
+
+<p>
+The image was clean because the data was never in the pixels. Every chunk in a PNG ends with a 4-byte CRC32 computed over its type and data, and almost every decoder on earth either ignores a bad CRC or warns and renders anyway. That makes the CRC field a perfect dead-drop: you can write whatever you like there and the picture still opens normally.
+</p>
+
+<p>
+Checking the checksums was the whole challenge &mdash; 24 of the <code>IDAT</code> chunks carried deliberately wrong CRCs. The hidden bytes aren't the stored CRCs themselves; they're the XOR of each stored (wrong) CRC against the real one. Twenty-four chunks &times; 4 bytes = a 96-byte flag.
+</p>
+
+<pre><code>import struct, zlib
+d = open('challenge.png','rb').read(); p = 8; flag = b''
+while p &lt; len(d):
+    l, = struct.unpack('&gt;I', d[p:p+4])
+    stored = int.from_bytes(d[p+8+l:p+12+l], 'big')
+    real   = zlib.crc32(d[p+4:p+8+l])
+    if real != stored:
+        flag += (real ^ stored).to_bytes(4, 'big')
+    p += 12 + l
+print(flag)</code></pre>
+
+<h3>$ flag</h3>
+<pre><code>x3c{norelect_did_it_first_but_i_also_had_the_idea_so_mum_said_its_my_turn_to_do_funny_png_stego}</code></pre>
+
+<p>
+Lesson for next time: run <code>pngcheck -v</code> before anything clever. It flags CRC mismatches on the first line of output and would have pointed straight at the 24 chunks instead of the hour I spent in bit planes.
+</p>
+
+<h2>$ TUCTF &mdash; Print Bait Ooh Ha Ha!</h2>
+
+<p class="meta" style="margin-bottom:20px">
+misc / cyber-physical &middot; nc service, port 30003
+</p>
+
+<p>
+Connecting dropped me into what looked like a Marlin 2.1.2 console &mdash; the firmware that runs a lot of consumer 3D printers. Only a handful of G-code commands were actually implemented, and poking at the filesystem turned up three suspiciously named print jobs:
+</p>
+
+<pre><code>HSG_ENCL_v3_FINAL
+PROJ_ELROND_v3
+PROJ_HAILMARY_REV_15c</code></pre>
+
+<p>
+The working pair of commands was <code>M23</code> to select a file and <code>M24</code> to start streaming its G-code. The dumps are long, and a naive <code>nc</code> session kept getting cut off mid-stream, so I scripted the command sequence and piped it in with a generous timeout rather than typing interactively:
+</p>
+
+<pre><code>printf 'M23 PROJ_ELROND_v3\nM24\n' | timeout 300 nc chal.tuctf.com 30003 &gt; elrond.gcode</code></pre>
+
+<p>
+The insight is that G-code <em>is</em> a plotter language &mdash; it's just a list of coordinated X/Y moves. So I parsed the first-layer moves out of each capture and drew them. Each of the three jobs renders a fragment of the flag as its first-layer toolpath; the printer would literally have extruded the flag onto the bed.
+</p>
+
+<pre><code>import re, matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+xs, ys = [], []
+for line in open('elrond.gcode'):
+    if line.startswith(('G0','G1')):
+        mx = re.search(r'X(-?[\d.]+)', line)
+        my = re.search(r'Y(-?[\d.]+)', line)
+        if mx and my:
+            xs.append(float(mx.group(1))); ys.append(float(my.group(1)))
+
+plt.figure(figsize=(16,4)); plt.plot(xs, ys, lw=0.6)
+plt.gca().set_aspect('equal'); plt.axis('off')
+plt.savefig('elrond.png', dpi=150)</code></pre>
+
+<h3>$ flag</h3>
+<pre><code>tuctf{r3DW1r3_r360117H_Pr1N7}</code></pre>
+
+<p>
+Nice reminder that "data you parse" and "data you render" are two different questions. Nothing in the text of the G-code looked like a flag; it only existed in the shape the coordinates traced out.
+</p>
+
+<h2>$ TUCTF &mdash; Dyno Day</h2>
+
+<p class="meta" style="margin-bottom:20px">
+automotive / CAN bus &middot; service, port 30005
+</p>
+
+<p>
+This one is a CAN-bus simulator &mdash; a virtual engine on a dynamometer. The flag isn't sitting in a variable; it's locked behind a diagnostic trouble code that only gets set once the simulated engine faults. So the challenge is really "make the car break," then read the fault report.
+</p>
+
+<p>
+A CAN bus trusts anything on the wire, and the ECU reacts to sensor frames at whatever cadence they arrive. The move was to flood it with crafted cyclic frames: peg the throttle, spoof the road-load sensor high, and spoof the reported road speed to zero so the engine believes it's redlining under full load while going nowhere. Hold that and it overheats into limp mode:
+</p>
+
+<pre><code># cyclic frame injection (cansend / python-can)
+0C0#6400010000000000   @ 20ms   # throttle pegged
+300#64646464FFFF7F00   @ 10ms   # spoofed road load, high
+1A0#0000000000000000   @ 10ms   # spoofed speed = 0</code></pre>
+
+<p>
+Once it dropped into limp mode, a UDS diagnostic request pulled the stored trouble code back as a multi-frame ISO-TP response &mdash; and the flag rode along in the DTC payload:
+</p>
+
+<pre><code># UDS: read stored DTCs (service 0x19, subfunction 0x02)
+7E0#0319020FFF000000   ->  multi-frame ISO-TP reply carrying the flag</code></pre>
+
+<h3>$ flag</h3>
+<pre><code>TUCTF{r3dl1n3_t0_l1mp_m0d3}</code></pre>
+
+<p>
+The generalisation is uncomfortable in the best way: this is a real car's real threat model. There's no authentication on the bus, sensor frames are trusted implicitly, and timing is a first-class part of the attack &mdash; the same spoofed frame does nothing at the wrong rate and forces a physical fault at the right one.
+</p>
+
+<blockquote>
+Three challenges, one shape. The PNG wasn't its pixels, the printer's data wasn't its text, and the car's flag wasn't in any field until I drove it into the right state. Stop trusting what the artifact announces itself to be.
+</blockquote>
+
+<footer>
+<p>
+CTF handle <code>b17w1z4rd</code> &middot; <a href="https://github.com/b17w1z4rd">github.com/b17w1z4rd</a>
+</p>
+<p>
+<a href="../blog.html">&larr; back to all posts</a>
+</p>
+</footer>
+
+</main>
+
+</body>
+</html>
